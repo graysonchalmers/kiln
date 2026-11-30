@@ -25,7 +25,7 @@ powershell -NoProfile -File C:\Users\Grayson\claude-tmp\live-client\run_client.p
 Controls: **B** draw a box (drag a footprint, wheel = height; the prompt bar opens on release), **Enter** build,
 **Esc** cancel, **Left/Right** scrub levels, **L** lock the shown level's GLB to `assets/`,
 **T** next transition style, **Tab** free the mouse, WASD/QE fly. Styles (`--style=<name|number>` or `VS_STYLE`): flip, plane,
-sparks, scatter, implode (the reverse-particle one), dissolve.
+sparks, scatter, implode (the reverse-particle one), dissolve, house (the default).
 
 ## Tests
 
@@ -51,9 +51,13 @@ ssh legion 'powershell -NoProfile -File C:\Users\Grayson\claude-tmp\live-client\
 
 Output: `C:\Users\Grayson\claude-tmp\smoke\smoke.avi` plus `smoke.avi.png` (a frame sheet). Logic only, no window: `tests/run_smoke.ps1 -Headless`.
 
+## House spawn look
+
+`house` is the default transition: the house spawn VFX standard, `_agent-commons/reference/spawn-vfx-standard.md` (tuning block: `HOUSE` in `client/transition_styles.gd`, mirrors Tool-GameKit `engines/spawn-fx.json` "build").
+
 ## Settings
 
-`O` opens a small settings panel: transition style (flip, plane, sparks, scatter, implode, dissolve; **implode** by default).
+`O` opens a small settings panel: transition style (flip, plane, sparks, scatter, implode, dissolve, house; **house** by default).
 It is saved to `user://settings.cfg` (Godot's per-user folder) and loads next time. `--style=<name|number>` or `VS_STYLE`
 overrides it for one run; `T` cycles styles.
 
