@@ -1,6 +1,6 @@
 # Legion (PowerShell 5.1): render every transition style (a Godot window flashes for ~10 s per style), then make
 # an MP4 per style, a stacked frame sheet and a labelled 3x2 grid video, and copy them to Downloads\envy.
-param([string[]]$Styles = @("flip","plane","sparks","scatter","implode","dissolve"))
+param([string[]]$Styles = @("flip","plane","sparks","scatter","implode","dissolve","house"))
 $out = "C:\Users\Grayson\claude-tmp\smoke"
 $task = "C:\Users\Grayson\claude-tmp\live-client\tests\task_smoke.ps1"
 foreach ($s in $Styles) {

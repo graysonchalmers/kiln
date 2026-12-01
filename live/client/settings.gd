@@ -1,8 +1,8 @@
 extends RefCounted
-## User settings kept in a small ConfigFile. Today: which transition style to play (implode unless changed).
+## User settings kept in a small ConfigFile. Today: which transition style to play (house unless changed).
 
 const Styles = preload("res://transition_styles.gd")
-const DEFAULT_STYLE := "implode"
+const DEFAULT_STYLE := "house"
 const PATH := "user://settings.cfg"
 
 var transition_style := DEFAULT_STYLE

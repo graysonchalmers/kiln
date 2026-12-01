@@ -71,6 +71,8 @@ var req_min := Vector3.ZERO
 var req_size := Vector3.ONE
 
 var reveal_t := -1.0
+var cur_grid_n := 0          # cells a side of the level on screen (house style: refine vs fly-in)
+var house_refine := false
 var sweep_line: MeshInstance3D = null
 var sparks: CPUParticles3D = null
 var style := Styles.index_of(Settings.DEFAULT_STYLE)
@@ -1068,30 +1070,78 @@ func _show_grid(grid: Dictionary, animate: bool) -> void:
 	mat.set_shader_parameter("style", style)
 	var view := VoxelView.build(grid, req_min, req_size, mat)
 	add_child(view)
+	var house := style == Styles.HOUSE_INDEX
+	var refine := cur_view != null and cur_mat != null and int(grid["n"]) >= int(cur_grid_n)  # a finer level over a coarser one
+	if house:
+		_house_params(mat, int(grid["n"]), refine, true)
 	if animate and cur_view != null:
 		old_view = cur_view  # stays on screen, shrinking brick by brick, until the line has passed it
 		old_mat = cur_mat
 		old_mat.set_shader_parameter("mode", 0.0)
 		old_mat.set_shader_parameter("style", style)
+		if house:
+			_house_params(old_mat, cur_grid_n, true, false)
 	else:
 		_drop_current()
 	cur_view = view
 	cur_mat = mat
+	cur_grid_n = int(grid["n"])
+	house_refine = refine
 	reveal_base = req_min.y
 	reveal_top = req_min.y + req_size.y
 	if animate:
 		var band: float = ROWS_IN_BAND * req_size.y / float(grid["n"])
-		if style >= 3:
+		if style >= 3 and style != Styles.HOUSE_INDEX:
 			band = maxf(band, 0.28 * req_size.y)  # the particle styles need room for bricks to travel
 		for m in [cur_mat, old_mat]:
 			if m != null:
 				m.set_shader_parameter("band", band)
 				m.set_shader_parameter("line_y", reveal_base - band)  # the line starts below the box
 		reveal_t = 0.0
+		if house:
+			_house_clock(0.0)
 		_start_sweep_line()
 	else:
 		cur_mat.set_shader_parameter("line_y", 1.0e6)  # fully passed: every brick at full size
+		cur_mat.set_shader_parameter("now", 1.0e6)
 		_clear_placeholder()
+
+
+## House style: set one level's material. The arriving level sweeps in over [0, sweep] on the transition clock; the level it
+## replaces leaves over the same window (so each old brick goes as the new front passes it, never two solid coplanar levels).
+## Levels land whenever they arrive, so the window is relative to this level's own start (reveal_t), not a fixed schedule.
+func _house_params(m: ShaderMaterial, n: int, refine: bool, arriving: bool) -> void:
+	var H: Dictionary = Styles.HOUSE
+	m.set_shader_parameter("y0", req_min.y)
+	m.set_shader_parameter("h", req_size.y)
+	m.set_shader_parameter("cell", req_size.y / float(n))
+	m.set_shader_parameter("fly", 0.0 if refine else float(H["fly"]))
+	m.set_shader_parameter("lead", float(H["refine_lead"]) if refine else float(H["lead"]))
+	for k in ["grow", "fade", "xfade", "xjit"]:
+		m.set_shader_parameter(k, float(H[k]))
+	m.set_shader_parameter("house_glow", float(H["glow"]))
+	m.set_shader_parameter("edge_color", H["glow_color"])
+	if arriving:
+		m.set_shader_parameter("in0", 0.0)
+		m.set_shader_parameter("in1", float(H["sweep"]))
+		m.set_shader_parameter("out0", 1.0e9)
+		m.set_shader_parameter("out1", 1.0e9)
+	else:  # the departing level: already in, leaves with the front
+		m.set_shader_parameter("in0", -100.0)
+		m.set_shader_parameter("in1", -99.0)
+		m.set_shader_parameter("out0", 0.0)
+		m.set_shader_parameter("out1", float(H["sweep"]))
+	m.set_shader_parameter("band", 1.0)
+
+
+## House style clock: `now` starts one fly-in early so the top row is seen landing, as in the reference.
+func _house_clock(t: float) -> void:
+	var H: Dictionary = Styles.HOUSE
+	var lead0: float = float(H["xfade"]) if house_refine else float(H["lead"])
+	var nw := t - lead0
+	for m in [cur_mat, old_mat]:
+		if m != null:
+			m.set_shader_parameter("now", nw)
 
 
 func _drop_current() -> void:
@@ -1163,6 +1213,7 @@ func _end_transition() -> void:
 	reveal_t = -1.0
 	if cur_mat != null:
 		cur_mat.set_shader_parameter("line_y", 1.0e6)
+		cur_mat.set_shader_parameter("now", 1.0e6)  # house: every brick settled
 	if old_view != null:
 		old_view.queue_free()
 		old_view = null
@@ -1178,14 +1229,19 @@ func _update_transition(delta: float) -> void:
 	if reveal_t < 0.0:
 		return
 	reveal_t += delta
-	var k := clampf(reveal_t / REVEAL_SECS, 0.0, 1.0)
+	var secs := REVEAL_SECS
+	if style == Styles.HOUSE_INDEX:
+		secs = Styles.house_duration()
+		_house_clock(reveal_t)
+	var k := clampf(reveal_t / secs, 0.0, 1.0)
 	var band: float = cur_mat.get_shader_parameter("band")
 	var y := lerpf(reveal_base - band, reveal_top + band, k)
 	cur_mat.set_shader_parameter("line_y", y)
 	if old_mat != null:
 		old_mat.set_shader_parameter("line_y", y)
 	if placeholder != null and is_instance_valid(placeholder):  # the block fades and shrinks as the first level arrives
-		var e := k * k * (3.0 - 2.0 * k)
+		var kp := k if style != Styles.HOUSE_INDEX else clampf(reveal_t / float(Styles.HOUSE["sweep"]), 0.0, 1.0)  # house: the block goes with the first front
+		var e := kp * kp * (3.0 - 2.0 * kp)
 		var pm := placeholder.material_override as StandardMaterial3D
 		pm.albedo_color.a = lerpf(0.5, 0.0, e)
 		var mm := lerpf(1.0, SHRINK_TO, e)

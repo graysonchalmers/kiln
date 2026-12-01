@@ -78,16 +78,17 @@ func _init() -> void:
 	pg.push(glb, 7, {"n": 4})
 	check(pg.pop_ready(0.0).get("grid", {}).get("n") == 4, "pacer carries the grid")
 
-	check(Styles.NAMES == ["flip", "plane", "sparks", "scatter", "implode", "dissolve"], "six styles in order")
+	check(Styles.NAMES == ["flip", "plane", "sparks", "scatter", "implode", "dissolve", "house"], "seven styles in order, house last")
+	check(Styles.index_of("HOUSE") == Styles.HOUSE_INDEX and Styles.house_duration() > float(Styles.HOUSE["sweep"]), "house style index and duration")
 	check(Styles.index_of("implode") == 4 and Styles.index_of("SPARKS") == 2, "style by name, any case")
 	check(Styles.index_of("3") == 3 and Styles.index_of("9") == 0 and Styles.index_of("nope") == 0, "style by number; unknown falls back to flip")
-	check(Styles.next_index(5) == 0 and Styles.next_index(0) == 1, "T cycles and wraps")
+	check(Styles.next_index(6) == 0 and Styles.next_index(5) == 6 and Styles.next_index(0) == 1, "T cycles and wraps")
 
-	# settings: implode by default, saved and loaded, garbage falls back to the default
+	# settings: house by default, saved and loaded, garbage falls back to the default
 	var sets = Settings.new()
-	check(sets.transition_style == "implode", "default style is implode")
+	check(sets.transition_style == "house", "default style is house")
 	sets.load_from("user://does_not_exist.cfg")
-	check(sets.transition_style == "implode", "a missing file keeps the default")
+	check(sets.transition_style == "house", "a missing file keeps the default")
 	sets.transition_style = "sparks"
 	check(sets.save_to("user://t_settings.cfg"), "settings saved")
 	var sets2 = Settings.new()
@@ -98,7 +99,7 @@ func _init() -> void:
 	cf.save("user://t_bad.cfg")
 	var sets3 = Settings.new()
 	sets3.load_from("user://t_bad.cfg")
-	check(sets3.transition_style == "implode", "an unknown style name falls back to the default")
+	check(sets3.transition_style == "house", "an unknown style name falls back to the default")
 
 	var pc = Pacer.new()
 	pc.hold = 0.9
